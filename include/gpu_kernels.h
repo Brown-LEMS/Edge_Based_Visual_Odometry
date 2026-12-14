@@ -100,6 +100,15 @@ struct Precomputed_Edge_SIFT_Descriptor_GPU {
     float pL_minus[SIFT_DESCRIPTOR_DIM];
 };
 
+//> One PopSift descriptor query. Paired edge descriptors are stored as
+//> plus sample, then minus sample, so 2*i and 2*i+1 fill pL_plus / pL_minus.
+struct Edge_SIFT_Sample_GPU {
+    float x;
+    float y;
+    float orientation;
+    float sigma;
+};
+
 //> One consolidated final stereo match, including the precomputed left-side data
 //> gathered from the original left_edge_idx.
 struct Merged_Refined_Stereo_Match_GPU {
@@ -227,6 +236,16 @@ float precompute_left_edge_patches_photometry_pipeline(
     cudaEvent_t     start,
     cudaEvent_t     stop
 );
+
+//> POP-SIFT++ implementation
+//> d_descriptors is num_samples * SIFT_DESCRIPTOR_DIM floats, L2-normalized and scaled
+void run_ext_desc_loop_per_cell_prefetch(
+    const Edge_SIFT_Sample_GPU* d_samples,
+    int                         num_samples,
+    cudaTextureObject_t         tex,
+    int                         width,
+    int                         height,
+    float*                      d_descriptors);
 
 //> GPU kernel pipeline for precompute left edge SIFT descriptors (defined in precompute_left_edge_sift_descriptors.cu)
 float precompute_left_edge_sift_descriptors_pipeline(
@@ -408,7 +427,7 @@ float apply_temporal_quad_bnb_filter_pipeline(
 );
 
 //> Temporal quad candidate generation: for each KF stereo mate, queries the CF-left spatial grid
-//> within TEMPORAL_SEARCH_RADIUS_PIXELS and checks whether the CF-right mate is also within radius.
+//> within search_radius_pixels and checks whether the CF-right mate is also within radius.
 //> Orientation filter is applied on both sides.
 //> Emits Match_by_Edge_Index { left_edge_idx = kf_mate_idx, right_edge_idx = cf_mate_idx }.
 //> (defined in temporal_candidate_generation.cu)
@@ -426,6 +445,7 @@ float temporal_candidate_generation_pipeline(
     int*                        d_candidate_count,
     int&                        h_candidate_count_out,
     int                         max_candidates,
+    float                       search_radius_pixels,
     cudaEvent_t                 start,
     cudaEvent_t                 stop
 );

@@ -4,7 +4,7 @@
 # Dataset Details
 dataset_dir: "/oscar/data/bkimia/Datasets"
 output_dir: "./outputs"
-sequence_name: "ETH3D/slam/cables_2"
+sequence_name: "ETH3D/slam/cables_1"
 dataset_type: "ETH3D_slam"
 
 # Stereo Intrinsic Parameters

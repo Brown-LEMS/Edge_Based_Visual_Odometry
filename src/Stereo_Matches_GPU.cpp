@@ -72,9 +72,6 @@ Stereo_Matches_GPU_Pipeline::Stereo_Matches_GPU_Pipeline(Dataset::Ptr dataset, c
     num_of_grid_cells_in_width = static_cast<int>(std::ceil(static_cast<double>(img_right_width) / GRID_CELL_SIZE));
     total_num_of_grid_cells = num_of_grid_cells_in_width * num_of_grid_cells_in_height;
 
-    std::cout << "Right image size: " << img_right_width << " x " << img_right_height << std::endl;
-    std::cout << "Number of grid cells in width: " << num_of_grid_cells_in_width << std::endl;
-
     //> Allocate GPU memory
     cudacheck( cudaMalloc((void**)&d_F,                            9 * sizeof(float))    );
     cudacheck( cudaMalloc((void**)&d_left_edges,    num_left_edges_  * sizeof(Edge_GPU)) );

@@ -26,11 +26,17 @@
 #define SIFT_THRESHOLD (500.0)
 
 //> Temporal edge matching settings
-#define TEMPORAL_SEARCH_RADIUS_PIXELS (30.0)
+#define TEMPORAL_SEARCH_RADIUS_PIXELS (60.0)
+//> Search radius grows with keyframe gap: radius = base * gap, capped below.
+#define TEMPORAL_SEARCH_RADIUS_MAX_PIXELS (120.0)
 #define TEMPORAL_NCC_THRESHOLD (0.8)
 #define TEMPORAL_SIFT_THRESHOLD (200.0)
 #define TEMPORAL_BNB_NCC_THRESHOLD (0.8)
 #define TEMPORAL_BNB_SIFT_THRESHOLD (0.8)
+//> A KF stereo edge matching this many CF edges, or more, is too ambiguous: drop all of its quads.
+#define TEMPORAL_MAX_CF_EDGES_PER_KF_EDGE (5)
+//> Temporary bypass: temporal quads keep NCC + BNB-NCC and skip SIFT and BNB-SIFT.
+#define ENABLE_TEMPORAL_SIFT (true)
 
 #define EPIP_TANGENCY_DISPL_THRESH (3) //> in pixels
 #define LOCATION_PERTURBATION (0.4)    //> in pixels
@@ -43,6 +49,8 @@
 #define BNB_NCC (0.9)
 #define HUBER_DELTA (1.0) //> Huber threshold
 #define LOWES_RATIO (0.8) //> Suggested in Lowe's paper
+//> Below this fraction of quads supporting the RANSAC pose, replace it with a constant-motion guess and refine.
+#define POSE_LOW_INLIER_RATIO (0.15)
 
 
 //> precision-recall experiments
@@ -52,10 +60,10 @@
 #define SEARCH_RADIUS_QUADS (15.0 + DIST_TO_GT_THRESH_QUADS + 3.0)
 #define IMG_MARGIN_QUADS (10)
 
-//> Chain quad correspondences across multiple frames by intersecting adjacent quad sets (shared bridge stereo index).
-//> When false, behavior is unchanged. When true and frame gap > 1, use stored adjacent snapshots when available.
-#define ENABLE_QUAD_PROPAGATION 0
-#define QUAD_PROPAGATION_HISTORY_MAX (64)
+//> Chain quad correspondences across multiple stereo frames by intersecting adjacent quad sets (shared bridge stereo index)
+//> 0 constructs quads from KF to CF, and 1 chains the quads through the intermediate stereo frames, if the keyframe gap is greater than 1
+#define ENABLE_QUAD_PROPAGATION (0)
+#define QUAD_PROPAGATION_HISTORY_MAX (5)
 
 #define GRID_SIZE (15) //> Size of the spatial grid cells in pixels
 
@@ -75,7 +83,7 @@
 #define RECORD_FILTER_DISTRIBUTIONS (false)
 
 //> DEBUGGING PURPOSE
-#define WRITE_GT_REPROJECTION_MATLAB_FILE (true)
+#define WRITE_GT_REPROJECTION_MATLAB_FILE (false)
 
 #define SHOW_YAML_FILE_DATA (false)
 #define DEBUG_FALSE_NEGATIVES (false)

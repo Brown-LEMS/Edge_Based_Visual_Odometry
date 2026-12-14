@@ -29,6 +29,9 @@ public:
 
     Utility();
     Eigen::Matrix3d get_Skew_Symmetric_Matrix(Eigen::Vector3d t);
+    Eigen::Matrix3d exp_so3(const Eigen::Vector3d &omega);
+    void left_update_pose(Camera_Pose &pose, const Eigen::Vector3d &omega, const Eigen::Vector3d &delta_t);
+
     double getNormalDistance2EpipolarLine(Eigen::Vector3d Epip_Line_Coeffs, Eigen::Vector3d edge, double &epiline_x, double &epiline_y);
     double getNormalDistance2EpipolarLine(Eigen::Vector3d Epip_Line_Coeffs, Eigen::VectorXd edges, int index, double &epiline_x, double &epiline_y);
     double getTangentialDistance2EpipolarLine(Eigen::Vector3d Epip_Line_Coeffs, Eigen::Vector3d edge, double &x_intersection, double &y_intersection);
@@ -39,6 +42,10 @@ public:
     Eigen::Vector3d project_3D_Tangent_to_2D_Tangent( const Eigen::Vector3d Tangent_3D, Eigen::Vector3d gamma );
 
     Camera_Pose get_Relative_Pose( const Camera_Pose &source_pose, const Camera_Pose &target_pose );
+
+    //> source_world_pose is world-to-source. relative_pose maps source-camera points into the target camera:
+    //  X_target = relative_pose.R * X_source + relative_pose.t. Returns world-to-target.
+    Camera_Pose compose_World_Pose( const Camera_Pose &source_world_pose, const Camera_Pose &relative_pose );
     double evaluate_Relative_Rotation_Accuracy(const Camera_Pose &estimated_pose, const Camera_Pose &ground_truth_pose);
     double evaluate_Relative_Translation_Accuracy(const Camera_Pose &estimated_pose, const Camera_Pose &ground_truth_pose);
     

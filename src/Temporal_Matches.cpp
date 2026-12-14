@@ -152,7 +152,7 @@ void Temporal_Matches::build_Veridical_Quads(
     Stereo_Edge_Pairs &last_keyframe_stereo, Stereo_Edge_Pairs &current_frame_stereo,
     const SpatialGrid &left_spatial_grids, const SpatialGrid &right_spatial_grids)
 {
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         Utility util{};
         Camera_Pose rel_pose = util.get_Relative_Pose(last_keyframe_stereo.stereo_frame->gt_camera_pose, current_frame_stereo.stereo_frame->gt_camera_pose);
 
@@ -277,14 +277,14 @@ Frame_Evaluation_Metrics Temporal_Matches::run_temporal_quad_pipeline_filters(
     apply_spatial_grid_filtering_quads(temporal_quads_by_kf, CF_stereo_edge_mates, left_spatial_grids, right_spatial_grids, 30.0);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_DP = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt())
+    if (dataset->has_gt_disparity())
         frame_metrics.stages.push_back({"Location Proximity", Evaluate_Temporal_Edge_Pairs_on_Quads(temporal_quads_by_kf, keyframe_idx, current_frame_idx, "Location Proximity Filtering")});
 
     start_time = std::chrono::high_resolution_clock::now();
     apply_orientation_filtering_quads(temporal_quads_by_kf, CF_stereo_edge_mates, 10.0);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_OR = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt())
+    if (dataset->has_gt_disparity())
         frame_metrics.stages.push_back({"Orientation", Evaluate_Temporal_Edge_Pairs_on_Quads(temporal_quads_by_kf, keyframe_idx, current_frame_idx, "Orientation Filtering")});
 
     start_time = std::chrono::high_resolution_clock::now();
@@ -292,42 +292,46 @@ Frame_Evaluation_Metrics Temporal_Matches::run_temporal_quad_pipeline_filters(
         keyframe.left_image, keyframe.right_image, current_frame.left_image, current_frame.right_image);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_NCC = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt())
+    if (dataset->has_gt_disparity())
         frame_metrics.stages.push_back({"NCC", Evaluate_Temporal_Edge_Pairs_on_Quads(temporal_quads_by_kf, keyframe_idx, current_frame_idx, "NCC Filtering")});
 
+#if ENABLE_TEMPORAL_SIFT
     start_time = std::chrono::high_resolution_clock::now();
     apply_SIFT_filtering_quads(temporal_quads_by_kf, CF_stereo_edge_mates, 200.0);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_SIFT = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt())
+    if (dataset->has_gt_disparity())
         frame_metrics.stages.push_back({"SIFT", Evaluate_Temporal_Edge_Pairs_on_Quads(temporal_quads_by_kf, keyframe_idx, current_frame_idx, "SIFT Filtering")});
+#endif
 
     start_time = std::chrono::high_resolution_clock::now();
     apply_best_nearly_best_filtering_quads(temporal_quads_by_kf, 0.8, "NCC");
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_BNB_NCC = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt())
+    if (dataset->has_gt_disparity())
         frame_metrics.stages.push_back({"BNB-NCC", Evaluate_Temporal_Edge_Pairs_on_Quads(temporal_quads_by_kf, keyframe_idx, current_frame_idx, "BNB NCC Filtering")});
 
+#if ENABLE_TEMPORAL_SIFT
     start_time = std::chrono::high_resolution_clock::now();
     apply_best_nearly_best_filtering_quads(temporal_quads_by_kf, 0.8, "SIFT");
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_BNB_SIFT = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt())
+    if (dataset->has_gt_disparity())
         frame_metrics.stages.push_back({"BNB-SIFT", Evaluate_Temporal_Edge_Pairs_on_Quads(temporal_quads_by_kf, keyframe_idx, current_frame_idx, "BNB SIFT Filtering")});
+#endif
 
     start_time = std::chrono::high_resolution_clock::now();
     apply_photometric_refinement_quads(temporal_quads_by_kf, CF_stereo_edge_mates, keyframe, current_frame);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_Refinement = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt())
+    if (dataset->has_gt_disparity())
         frame_metrics.stages.push_back({"Photometric Refinement", Evaluate_Temporal_Edge_Pairs_on_Quads(temporal_quads_by_kf, keyframe_idx, current_frame_idx, "Photometric Refinement")});
 
     start_time = std::chrono::high_resolution_clock::now();
     apply_temporal_edge_clustering_quads(temporal_quads_by_kf, true);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_Clustering = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt())
+    if (dataset->has_gt_disparity())
         frame_metrics.stages.push_back({"Edge Clustering", Evaluate_Temporal_Edge_Pairs_on_Quads(temporal_quads_by_kf, keyframe_idx, current_frame_idx, "Edge Clustering")});
 
     timing_statistics.total_time = timing_statistics.time_DP + timing_statistics.time_OR + timing_statistics.time_NCC + timing_statistics.time_SIFT + timing_statistics.time_BNB_NCC + timing_statistics.time_BNB_SIFT + timing_statistics.time_Refinement + timing_statistics.time_Clustering;
@@ -347,7 +351,7 @@ Frame_Evaluation_Metrics Temporal_Matches::get_Temporal_Edge_Pairs_from_Quads(
     (void)last_keyframe_stereo;
     (void)current_frame_stereo;
 
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         size_t num_quads = 0;
         for (const auto &kvq : temporal_quads_by_kf)
             num_quads += kvq.veridical_quads.size();
@@ -1223,7 +1227,7 @@ void Temporal_Matches::write_quads_to_file(const std::vector<KF_Temporal_Edge_Qu
     for (size_t k = 0; k < quads_by_kf.size(); ++k)
     {
         const auto &kvq = quads_by_kf[k];
-        if (dataset->has_gt() && !kvq.KF_stereo_mate->b_is_TP)
+        if (dataset->has_gt_disparity() && !kvq.KF_stereo_mate->b_is_TP)
             continue;
 
         //> write KF stereo of the quad
@@ -1245,7 +1249,7 @@ void Temporal_Matches::write_quads_to_file(const std::vector<KF_Temporal_Edge_Qu
             file_input << k << " " << j << " "
             << cq.CF_left->center_edge.location.x << " " << cq.CF_left->center_edge.location.y << " " << cq.CF_left->center_edge.orientation << " "
             << cq.CF_right->center_edge.location.x << " " << cq.CF_right->center_edge.location.y << " " << cq.CF_right->center_edge.orientation << " "
-            << (dataset->has_gt() && kvq.b_is_TP[j] ? 1 : 0) << "\n";
+            << (dataset->has_gt_disparity() && kvq.b_is_TP[j] ? 1 : 0) << "\n";
         }
     }
 }

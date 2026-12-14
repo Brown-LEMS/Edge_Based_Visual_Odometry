@@ -29,7 +29,8 @@ __global__ void temporal_candidate_generation_kernel(
     int                                     num_kf_mates,
     Match_by_Edge_Index*                    d_candidates_out,
     int*                                    d_candidate_count,
-    int                                     max_candidates)
+    int                                     max_candidates,
+    float                                   search_radius_pixels)
 {
     const int kf_idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (kf_idx >= num_kf_mates) return;
@@ -47,16 +48,16 @@ __global__ void temporal_candidate_generation_kernel(
     //> Grid cell range covering the square search box for the KF-left edge position.
     //> Matches CPU getCandidatesWithinRadius: collect all candidates whose grid cell
     //> is within the bounding box, without an exact L2 distance check.
-    const int cx0 = max(0,          static_cast<int>((kl_x - TEMPORAL_SEARCH_RADIUS_PIXELS) / GRID_CELL_SIZE));
-    const int cx1 = min(grid_W - 1, static_cast<int>((kl_x + TEMPORAL_SEARCH_RADIUS_PIXELS) / GRID_CELL_SIZE));
-    const int cy0 = max(0,          static_cast<int>((kl_y - TEMPORAL_SEARCH_RADIUS_PIXELS) / GRID_CELL_SIZE));
-    const int cy1 = min(grid_H - 1, static_cast<int>((kl_y + TEMPORAL_SEARCH_RADIUS_PIXELS) / GRID_CELL_SIZE));
+    const int cx0 = max(0,          static_cast<int>((kl_x - search_radius_pixels) / GRID_CELL_SIZE));
+    const int cx1 = min(grid_W - 1, static_cast<int>((kl_x + search_radius_pixels) / GRID_CELL_SIZE));
+    const int cy0 = max(0,          static_cast<int>((kl_y - search_radius_pixels) / GRID_CELL_SIZE));
+    const int cy1 = min(grid_H - 1, static_cast<int>((kl_y + search_radius_pixels) / GRID_CELL_SIZE));
 
     //> Grid cell range for the KF-right edge (used in the right-side box check below).
-    const int rx0 = max(0,          static_cast<int>((kr_x - TEMPORAL_SEARCH_RADIUS_PIXELS) / GRID_CELL_SIZE));
-    const int rx1 = min(grid_W - 1, static_cast<int>((kr_x + TEMPORAL_SEARCH_RADIUS_PIXELS) / GRID_CELL_SIZE));
-    const int ry0 = max(0,          static_cast<int>((kr_y - TEMPORAL_SEARCH_RADIUS_PIXELS) / GRID_CELL_SIZE));
-    const int ry1 = min(grid_H - 1, static_cast<int>((kr_y + TEMPORAL_SEARCH_RADIUS_PIXELS) / GRID_CELL_SIZE));
+    const int rx0 = max(0,          static_cast<int>((kr_x - search_radius_pixels) / GRID_CELL_SIZE));
+    const int rx1 = min(grid_W - 1, static_cast<int>((kr_x + search_radius_pixels) / GRID_CELL_SIZE));
+    const int ry0 = max(0,          static_cast<int>((kr_y - search_radius_pixels) / GRID_CELL_SIZE));
+    const int ry1 = min(grid_H - 1, static_cast<int>((kr_y + search_radius_pixels) / GRID_CELL_SIZE));
 
     for (int cy = cy0; cy <= cy1; ++cy) {
         for (int cx = cx0; cx <= cx1; ++cx) {
@@ -109,7 +110,8 @@ void temporal_candidate_generation_kernel_launcher(
     int                  num_kf_mates,
     Match_by_Edge_Index* d_candidates_out,
     int*                 d_candidate_count,
-    int                  max_candidates)
+    int                  max_candidates,
+    float                search_radius_pixels)
 {
     int max_threads_per_block = 1024;
     cudacheck(cudaDeviceGetAttribute(&max_threads_per_block, cudaDevAttrMaxThreadsPerBlock, device_id));
@@ -133,7 +135,8 @@ void temporal_candidate_generation_kernel_launcher(
         (void*)&num_kf_mates,
         (void*)&d_candidates_out,
         (void*)&d_candidate_count,
-        (void*)&max_candidates
+        (void*)&max_candidates,
+        (void*)&search_radius_pixels
     };
 
     cudacheck(cudaLaunchKernel( reinterpret_cast<const void*>(temporal_candidate_generation_kernel), grid_dim, block_dim, args, 0, nullptr) );
@@ -153,6 +156,7 @@ float temporal_candidate_generation_pipeline(
     int*                 d_candidate_count,
     int&                 h_candidate_count_out,
     int                  max_candidates,
+    float                search_radius_pixels,
     cudaEvent_t          start,
     cudaEvent_t          stop)
 {
@@ -166,7 +170,8 @@ float temporal_candidate_generation_pipeline(
         d_cf_stereo_matches,
         d_cf_left_edge_indices, d_cf_left_cell_start_idx, d_cf_left_num_in_cell,
         grid_W, grid_H, num_kf_mates,
-        d_candidates_out, d_candidate_count, max_candidates);
+        d_candidates_out, d_candidate_count, max_candidates,
+        search_radius_pixels);
     cudacheck(cudaDeviceSynchronize());
 
 

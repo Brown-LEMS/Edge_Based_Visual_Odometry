@@ -62,8 +62,8 @@ __global__ void temporal_photometric_refine_kernel(
     float dx_L = 0.0f, dy_L = 0.0f, rms_L = 1e6f;
     bool  valid_L = false;
     GN_refinement_2D_free(Lc_plus_L, Lc_minus_L,
-                        kf_mate.left_location_x, kf_mate.left_location_y, kf_mate.left_orientation,
-                        cf_mate.left_location_x, cf_mate.left_location_y,
+                        kf_mate.left_location_x, kf_mate.left_location_y,
+                        cf_mate.left_location_x, cf_mate.left_location_y, cf_mate.left_orientation,
                         cf_left_tex, cf_left_img_w, cf_left_img_h,
                         dx_L, dy_L, rms_L, valid_L);
 
@@ -82,8 +82,8 @@ __global__ void temporal_photometric_refine_kernel(
     float dx_R = 0.0f, dy_R = 0.0f, rms_R = 1e6f;
     bool  valid_R = false;
     GN_refinement_2D_free(Lc_plus_R, Lc_minus_R,
-                        kf_mate.merged_right_x, kf_mate.merged_right_y, kf_mate.merged_right_orientation,
-                        cf_mate.merged_right_x, cf_mate.merged_right_y,
+                        kf_mate.merged_right_x, kf_mate.merged_right_y,
+                        cf_mate.merged_right_x, cf_mate.merged_right_y, cf_mate.merged_right_orientation,
                         cf_right_tex, cf_right_img_w, cf_right_img_h,
                         dx_R, dy_R, rms_R, valid_R);
 

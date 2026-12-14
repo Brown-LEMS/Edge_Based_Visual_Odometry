@@ -4,5 +4,4 @@ build/
 .vscode/
 *.log
 outputs
-outputs_original
 output_files

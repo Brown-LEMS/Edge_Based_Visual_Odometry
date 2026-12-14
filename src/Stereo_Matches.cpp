@@ -134,10 +134,10 @@ void Stereo_Matches::Find_Stereo_GT_Locations(Dataset::Ptr dataset, const cv::Ma
 {
     Utility util;
     int edge_size = is_left ? stereo_frame.left_edges.size() : stereo_frame.right_edges.size();
-    stereo_frame_edge_pairs.has_GT = dataset->has_gt();
+    stereo_frame_edge_pairs.has_GT_disparity = dataset->has_gt_disparity();
     for (int left_edge_index = 0; left_edge_index < edge_size; left_edge_index++)
     {
-        if (dataset->has_gt())
+        if (dataset->has_gt_disparity())
         {
             //> if we have gt, we will get the GT pairs, if not, we will just set GT location as (-1,-1)
             Edge e = stereo_frame.left_edges[left_edge_index]; //> we are abuseing the term left_edges here, it's universal for both left and right edges
@@ -219,7 +219,7 @@ void Stereo_Matches::get_Stereo_Edge_GT_Pairs(Dataset::Ptr dataset, const Stereo
 #pragma omp for schedule(dynamic)
         for (int i = 0; i < stereo_frame_edge_pairs.focused_edge_indices.size(); i++)
         {
-            if (dataset->has_gt())
+            if (dataset->has_gt_disparity())
             {
                 Edge left_edge = stereo_frame_edge_pairs.get_focused_edge_by_Stereo_Edge_Pairs_index(i);
                 const auto e_coeffs = epip_line_coeffs[i];
@@ -272,7 +272,7 @@ void Stereo_Matches::Evaluate_Stereo_Edge_Correspondences(
     double &recall_per_image, double &precision_per_image, double &precision_pair_per_image, double &num_of_target_edges_per_source_edge_avg, /* Outputs */
     Evaluation_Statistics &evaluation_statistics, bool b_store_FN, bool b_store_photo_refine_statistics)                                      /* Optional Inputs */
 {
-    if (stereo_frame_edge_pairs.has_GT == false)
+    if (stereo_frame_edge_pairs.has_GT_disparity == false)
     {
         recall_per_image = 0.0;
         precision_per_image = 0.0;
@@ -1371,7 +1371,7 @@ Frame_Evaluation_Metrics Stereo_Matches::get_Stereo_Edge_Pairs(Dataset::Ptr data
     apply_Epipolar_Line_Distance_Filtering(stereo_frame_edge_pairs, dataset, stereo_frame_edge_pairs.stereo_frame->right_edges, "output_files", true, frame_idx, 10);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_EP = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         Evaluate_Stereo_Edge_Correspondences(stereo_frame_edge_pairs, frame_idx, "Epipolar Line Distance Filtering",
                                             recall_per_image, precision_per_image, precision_pair_per_image, num_of_target_edges_per_source_edge_avg,
                                             evaluation_statistics);
@@ -1383,7 +1383,7 @@ Frame_Evaluation_Metrics Stereo_Matches::get_Stereo_Edge_Pairs(Dataset::Ptr data
     apply_Disparity_Filtering(stereo_frame_edge_pairs, "output_files", frame_idx);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_DP = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         Evaluate_Stereo_Edge_Correspondences(stereo_frame_edge_pairs, frame_idx, "Maximal Disparity Filtering",
                                             recall_per_image, precision_per_image, precision_pair_per_image, num_of_target_edges_per_source_edge_avg,
                                             evaluation_statistics);
@@ -1394,7 +1394,7 @@ Frame_Evaluation_Metrics Stereo_Matches::get_Stereo_Edge_Pairs(Dataset::Ptr data
     apply_orientation_filter(stereo_frame_edge_pairs, 10.0, "output_files", frame_idx);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_OR = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         Evaluate_Stereo_Edge_Correspondences(stereo_frame_edge_pairs, frame_idx, "Orientation Filtering",
                                             recall_per_image, precision_per_image, precision_pair_per_image, num_of_target_edges_per_source_edge_avg,
                                             evaluation_statistics);
@@ -1408,7 +1408,7 @@ Frame_Evaluation_Metrics Stereo_Matches::get_Stereo_Edge_Pairs(Dataset::Ptr data
     apply_SIFT_filtering(stereo_frame_edge_pairs, SIFT_THRESHOLD, "output_files", frame_idx);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_SIFT = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         Evaluate_Stereo_Edge_Correspondences(stereo_frame_edge_pairs, frame_idx, "SIFT Filtering",
                                             recall_per_image, precision_per_image, precision_pair_per_image, num_of_target_edges_per_source_edge_avg,
                                             evaluation_statistics);
@@ -1420,7 +1420,7 @@ Frame_Evaluation_Metrics Stereo_Matches::get_Stereo_Edge_Pairs(Dataset::Ptr data
     apply_NCC_Filtering(stereo_frame_edge_pairs, "output_files", frame_idx);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_NCC = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         Evaluate_Stereo_Edge_Correspondences(stereo_frame_edge_pairs, frame_idx, "NCC Filtering",
                                          recall_per_image, precision_per_image, precision_pair_per_image, num_of_target_edges_per_source_edge_avg,
                                          evaluation_statistics);
@@ -1432,7 +1432,7 @@ Frame_Evaluation_Metrics Stereo_Matches::get_Stereo_Edge_Pairs(Dataset::Ptr data
     apply_Best_Nearly_Best_Test(stereo_frame_edge_pairs, BNB_NCC, "output_files", frame_idx, true);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_BNB_NCC = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         Evaluate_Stereo_Edge_Correspondences(stereo_frame_edge_pairs, frame_idx, "BNB-NCC",
                                          recall_per_image, precision_per_image, precision_pair_per_image, num_of_target_edges_per_source_edge_avg,
                                          evaluation_statistics);
@@ -1443,7 +1443,7 @@ Frame_Evaluation_Metrics Stereo_Matches::get_Stereo_Edge_Pairs(Dataset::Ptr data
     apply_Best_Nearly_Best_Test(stereo_frame_edge_pairs, BNB_SIFT, "output_files", frame_idx, false);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_BNB_SIFT = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt()) {    
+    if (dataset->has_gt_disparity()) {    
         Evaluate_Stereo_Edge_Correspondences(stereo_frame_edge_pairs, frame_idx, "BNB-SIFT",
                                             recall_per_image, precision_per_image, precision_pair_per_image, num_of_target_edges_per_source_edge_avg,
                                             evaluation_statistics);
@@ -1458,7 +1458,7 @@ Frame_Evaluation_Metrics Stereo_Matches::get_Stereo_Edge_Pairs(Dataset::Ptr data
     refine_edge_disparity(stereo_frame_edge_pairs, frame_idx, true);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_Refinement = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         Evaluate_Stereo_Edge_Correspondences(stereo_frame_edge_pairs, frame_idx, "Photometric Refinement",
                                          recall_per_image, precision_per_image, precision_pair_per_image, num_of_target_edges_per_source_edge_avg,
                                          evaluation_statistics, false, true);
@@ -1473,7 +1473,7 @@ Frame_Evaluation_Metrics Stereo_Matches::get_Stereo_Edge_Pairs(Dataset::Ptr data
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_Clustering = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
 
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         Evaluate_Stereo_Edge_Correspondences(stereo_frame_edge_pairs, frame_idx, "Edge Clustering",
                                          recall_per_image, precision_per_image, precision_pair_per_image, num_of_target_edges_per_source_edge_avg,
                                          evaluation_statistics);
@@ -1488,7 +1488,7 @@ Frame_Evaluation_Metrics Stereo_Matches::get_Stereo_Edge_Pairs(Dataset::Ptr data
     apply_NCC_Filtering(stereo_frame_edge_pairs, "output_files", frame_idx);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_Post_NCC = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         Evaluate_Stereo_Edge_Correspondences(stereo_frame_edge_pairs, frame_idx, "NCC Filtering(Post-Clustering)",
                                          recall_per_image, precision_per_image, precision_pair_per_image, num_of_target_edges_per_source_edge_avg,
                                          evaluation_statistics);
@@ -1500,7 +1500,7 @@ Frame_Evaluation_Metrics Stereo_Matches::get_Stereo_Edge_Pairs(Dataset::Ptr data
     apply_Lowe_Ratio_Test(stereo_frame_edge_pairs, LOWES_RATIO, "output_files", frame_idx);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_Best = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         Evaluate_Stereo_Edge_Correspondences(stereo_frame_edge_pairs, frame_idx, "Best",
                                             recall_per_image, precision_per_image, precision_pair_per_image, num_of_target_edges_per_source_edge_avg,
                                             evaluation_statistics);
@@ -1511,7 +1511,7 @@ Frame_Evaluation_Metrics Stereo_Matches::get_Stereo_Edge_Pairs(Dataset::Ptr data
     remove_empty_clusters(stereo_frame_edge_pairs);
     end_time = std::chrono::high_resolution_clock::now();
     timing_statistics.time_Finalize = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    if (dataset->has_gt()) {
+    if (dataset->has_gt_disparity()) {
         Evaluate_Stereo_Edge_Correspondences(stereo_frame_edge_pairs, frame_idx, "cleaning",
                                             recall_per_image, precision_per_image, precision_pair_per_image, num_of_target_edges_per_source_edge_avg,
                                             evaluation_statistics);
@@ -1617,15 +1617,15 @@ void Stereo_Matches::finalize_stereo_edge_mates(Stereo_Edge_Pairs &stereo_frame_
             sift->compute(right_image, edge_keypoints, right_edge_descriptors);
             stereo_mate.right_edge_descriptors = std::make_pair(right_edge_descriptors.row(0).clone(), right_edge_descriptors.row(1).clone());
 
-            //> 3D points in left and right camera coordinates (from disparity GT when has_GT; else placeholders from Find_Stereo_GT_Locations)
+            //> 3D points in left and right camera coordinates (from disparity GT when available; else placeholders from Find_Stereo_GT_Locations)
             stereo_mate.Gamma_in_left_cam_coord = stereo_frame_edge_pairs.Gamma_in_left_cam_coord[i];
             stereo_mate.Gamma_in_right_cam_coord = stereo_frame_edge_pairs.Gamma_in_right_cam_coord[i];
 
             //> Ground-truth right-edge location (used for disparity error computation)
             stereo_mate.gt_right_location = stereo_frame_edge_pairs.GT_locations_from_left_edges[i];
 
-            //> Whether the stereo edge pair is true positive (meaningful only when stereo_frame_edge_pairs.has_GT)
-            stereo_mate.b_is_TP = stereo_frame_edge_pairs.has_GT &&
+            //> Whether the stereo edge pair is true positive (meaningful only when stereo_frame_edge_pairs.has_GT_disparity)
+            stereo_mate.b_is_TP = stereo_frame_edge_pairs.has_GT_disparity &&
                 (cv::norm(right_edge.location - stereo_frame_edge_pairs.GT_locations_from_left_edges[i]) <= DIST_TO_GT_THRESH);
 
             //> Push back the stereo edge pair

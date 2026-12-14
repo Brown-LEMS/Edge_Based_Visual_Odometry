@@ -7,22 +7,25 @@
 #include "gpu_settings.h"
 
 //> Gauss-Newton 2D photometric refinement for one (KF edge, CF edge) pair
-//  when constructing temporal quad candidates 
+//  when constructing temporal quad candidates.
+//  The KF template is already edge-aligned. The CF patch must be sampled in the
+//  CF edge frame (CPU min_Edge_Photometric_Residual_by_Gauss_Newton) and at the
+//  same normal offset used when the KF patch was precomputed (OFFSET_DIST).
 __device__ static void GN_refinement_2D_free(
     const float* __restrict__ Lc_plus,   //> mean-centered KF patch (+)
     const float* __restrict__ Lc_minus,  //> mean-centered KF patch (-)
     float                     kf_x,
     float                     kf_y,
-    float                     kf_orientation,
     float                     cf_x,
     float                     cf_y,
+    float                     cf_orientation,
     cudaTextureObject_t       cf_tex,
     int img_w, int img_h,
     float& dx_out, float& dy_out, float& rms_out, bool& valid_out)
 {
-    const float cos_L      = cosf(kf_orientation);
-    const float sin_L      = sinf(kf_orientation);
-    const float side_shift = static_cast<float>(PATCH_SIZE) * 0.5f + 1.0f;
+    const float cos_cf     = cosf(cf_orientation);
+    const float sin_cf     = sinf(cf_orientation);
+    const float side_shift = static_cast<float>(OFFSET_DIST);
 
     // Initial displacement: CF should be at (kf_pos - d), so d_init = kf_pos - cf_pos
     float dx = kf_x - cf_x;
@@ -36,14 +39,14 @@ __device__ static void GN_refinement_2D_free(
         const float cf_sample_x = kf_x - dx;
         const float cf_sample_y = kf_y - dy;
 
-        //> Patch center positions (same sign convention as CPU: n = (-sin, cos))
-        const float cRp_x = cf_sample_x - sin_L * side_shift;
-        const float cRp_y = cf_sample_y + cos_L * side_shift;
-        const float cRm_x = cf_sample_x + sin_L * side_shift;
-        const float cRm_y = cf_sample_y - cos_L * side_shift;
+        //> Patch centers along the CF edge normal n = (-sin, cos), matching extract_patch_stats_on_the_fly.
+        const float cRp_x = cf_sample_x - sin_cf * side_shift;
+        const float cRp_y = cf_sample_y + cos_cf * side_shift;
+        const float cRm_x = cf_sample_x + sin_cf * side_shift;
+        const float cRm_y = cf_sample_y - cos_cf * side_shift;
 
-        sample_rot_patch_I(cf_tex, cRp_x, cRp_y, cos_L, sin_L, img_w, img_h, Ip);
-        sample_rot_patch_I(cf_tex, cRm_x, cRm_y, cos_L, sin_L, img_w, img_h, Im);
+        sample_rot_patch_I(cf_tex, cRp_x, cRp_y, cos_cf, sin_cf, img_w, img_h, Ip);
+        sample_rot_patch_I(cf_tex, cRm_x, cRm_y, cos_cf, sin_cf, img_w, img_h, Im);
 
         const float mean_Rp = mean_patch(Ip);
         const float mean_Rm = mean_patch(Im);
@@ -64,10 +67,10 @@ __device__ static void GN_refinement_2D_free(
             int kk = 0;
             for (int vv = -PATCH_RADIUS; vv <= PATCH_RADIUS; ++vv) {
                 for (int uu = -PATCH_RADIUS; uu <= PATCH_RADIUS; ++uu, ++kk) {
-                    const float sx = cx + static_cast<float>(uu) * cos_L
-                                       - static_cast<float>(vv) * sin_L;
-                    const float sy = cy + static_cast<float>(uu) * sin_L
-                                       + static_cast<float>(vv) * cos_L;
+                    const float sx = cx + static_cast<float>(uu) * cos_cf
+                                       - static_cast<float>(vv) * sin_cf;
+                    const float sy = cy + static_cast<float>(uu) * sin_cf
+                                       + static_cast<float>(vv) * cos_cf;
                     float gx = 0.0f, gy = 0.0f;
                     sample_grad_I(cf_tex, sx, sy, img_w, img_h, gx, gy);
 

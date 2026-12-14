@@ -8,7 +8,8 @@
 #define DEVICE_ID (0)
 
 #define COPY_DATA_FROM_HOST_TO_DEVICE_FOR_TESTING (false)
-#define SHOW_TIMING_BREAKDOWN (true)
+#define SHOW_TIMING_BREAKDOWN (false)
+#define SHOW_TEMPORAL_MATCHES (false)
 
 #define NUM_OF_THREADBLOCKS_SPATIAL_GRID_MAPPING (256)
 #define GRID_CELL_SIZE (16)
@@ -27,8 +28,13 @@
 //> Orthogonal patch-center offset; CPU uses ORTHOGONAL_SHIFT_MAG in Utility::get_Orthogonal_Shifted_Points(edge)
 #define OFFSET_DIST                     (ORTHOGONAL_SHIFT_MAG)
 
-//> GPU SIFT-style descriptor parameters
+//> GPU SIFT descriptor parameters.
+//> EDGE_SIFT_SIGMA is the PopSift/Lowe keypoint scale. This pipeline has no
+//> Gaussian pyramid, so every edge descriptor uses this sigma on the image texture.
+//> Spatial bin width is DESC_MAGNIFY * EDGE_SIFT_SIGMA.
 #define SIFT_ORTHOGONAL_SHIFT (8.0)
+#define DESC_MAGNIFY (3.0f)
+#define EDGE_SIFT_SIGMA (1.6f)
 #define SIFT_DESCRIPTOR_GRID_SIZE (4)
 #define SIFT_DESCRIPTOR_ORIENTATION_BINS (8)
 #define SIFT_DESCRIPTOR_DIM (SIFT_DESCRIPTOR_GRID_SIZE * SIFT_DESCRIPTOR_GRID_SIZE * SIFT_DESCRIPTOR_ORIENTATION_BINS)
@@ -48,7 +54,7 @@
 
 //> Temporal edge matching GPU settings
 #define NCC_THRESH_TEMPORAL  (0.8)
-#define SIFT_THRESH_TEMPORAL (200.0)
+#define SIFT_THRESH_TEMPORAL (500.0)
 #define BNB_SIFT_TEMPORAL    (0.8)
 #define BNB_NCC_TEMPORAL     (0.9)
 

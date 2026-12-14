@@ -58,7 +58,6 @@ Dataset::Dataset(YAML::Node config_map) : config_file(config_map)
     if (file_info.dataset_type == "EuRoC")
     {
         file_info.GT_file_name = config_file["state_GT_estimate_file_name"].as<std::string>();
-        file_info.has_gt = true;
     }
 
     try
@@ -123,17 +122,20 @@ Dataset::Dataset(YAML::Node config_map) : config_file(config_map)
         // ETH3D stereo focal length and baseline
         if (file_info.dataset_type == "ETH3D_stereo")
         {
-            file_info.has_gt = true;
+            file_info.has_gt_disparity = true;
+            file_info.has_gt_poses = true;
         }
         else if (file_info.dataset_type == "ETH3D_slam")
         {
-            file_info.has_gt = false;
+            file_info.has_gt_disparity = false;
+            file_info.has_gt_poses = true;
         }
 
         // EuRoc
         else if (file_info.dataset_type == "EuRoC")
         {
-            file_info.has_gt = false;
+            file_info.has_gt_disparity = false;
+            file_info.has_gt_poses = true;
             if (frame_to_body["rotation"] && frame_to_body["translation"])
             {
                 camera_info.rot_frame2body_left = Eigen::Map<Eigen::Matrix3d>(frame_to_body["rotation"].as<std::vector<double>>().data()).transpose();

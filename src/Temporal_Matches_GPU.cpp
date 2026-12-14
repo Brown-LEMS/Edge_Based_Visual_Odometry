@@ -34,12 +34,16 @@ Temporal_Matches_GPU_Pipeline::Temporal_Matches_GPU_Pipeline(
     cudaTextureObject_t kf_right_image_tex,
     cudaTextureObject_t cf_right_image_tex,
     cudaTextureObject_t cf_left_image_tex,
-    int device)
+    int device,
+    float search_radius_pixels)
     : device_id(device)
-    , num_kf_mates_(num_of_kf_stereo_matches)
-    , num_cf_mates_(num_of_cf_stereo_matches)
     , img_left_height(mat_rows_prefer_undistorted(current_frame.left_image_undistorted, current_frame.left_image))
     , img_left_width(mat_cols_prefer_undistorted(current_frame.left_image_undistorted, current_frame.left_image))
+    , num_kf_mates_(num_of_kf_stereo_matches)
+    , num_cf_mates_(num_of_cf_stereo_matches)
+    , search_radius_pixels_(search_radius_pixels)
+    , d_kf_stereo_matches(d_kf_stereo_matches)
+    , d_cf_stereo_matches(d_cf_stereo_matches)
     , d_kf_left_patches(d_kf_left_patches_in)
     , d_cf_left_patches(d_cf_left_patches_in)
     , d_kf_right_patches(d_kf_right_patches_in)
@@ -50,10 +54,8 @@ Temporal_Matches_GPU_Pipeline::Temporal_Matches_GPU_Pipeline(
     , kf_right_image_tex_(kf_right_image_tex)
     , cf_right_image_tex_(cf_right_image_tex)
     , cf_left_image_tex_(cf_left_image_tex)
-    , right_img_height_(mat_rows_prefer_undistorted(current_frame.right_image_undistorted, current_frame.right_image))
     , right_img_width_(mat_cols_prefer_undistorted(current_frame.right_image_undistorted, current_frame.right_image))
-    , d_kf_stereo_matches(d_kf_stereo_matches)
-    , d_cf_stereo_matches(d_cf_stereo_matches)
+    , right_img_height_(mat_rows_prefer_undistorted(current_frame.right_image_undistorted, current_frame.right_image))
     , dataset_(std::move(dataset))
 {
     //> Grid dimensions
@@ -98,33 +100,57 @@ Temporal_Matches_GPU_Timing_Statistics Temporal_Matches_GPU_Pipeline::get_tempor
     //> Temporal candidate generation (spatial intersection + OR filter)
     GPU_time_collection.time_temporal_candidate_generation = generate_temporal_candidates();
     GPU_time_collection.total_time += GPU_time_collection.time_temporal_candidate_generation;
+#if SHOW_TEMPORAL_MATCHES
+    std::cout << "[Temporal GPU] Search radius: " << search_radius_pixels_ << " px" << std::endl;
     std::cout << "[Temporal GPU] Candidates after spatial+OR filter: " << h_temporal_candidate_count << std::endl;
+#endif
 
     //> Combined NCC left-left + right-right (both must pass per candidate)
     GPU_time_collection.time_apply_ncc_filter = apply_ncc_filter();
     GPU_time_collection.total_time += GPU_time_collection.time_apply_ncc_filter;
+#if SHOW_TEMPORAL_MATCHES
     std::cout << "[Temporal GPU] Candidates after NCC (left+right): " << h_match_count_after_ncc << std::endl;
+#endif
 
+#if ENABLE_TEMPORAL_SIFT
     //> Combined SIFT left-left + right-right (both must pass per candidate)
     GPU_time_collection.time_apply_sift_filter = apply_sift_filter();
     GPU_time_collection.total_time += GPU_time_collection.time_apply_sift_filter;
+#if SHOW_TEMPORAL_MATCHES
     std::cout << "[Temporal GPU] Candidates after SIFT (left+right): " << h_match_count_after_sift << std::endl;
+#endif
 
     //> BNB-NCC (on SIFT survivors)
     GPU_time_collection.time_apply_bnb_ncc_filter = apply_bnb_ncc_filter();
     GPU_time_collection.total_time += GPU_time_collection.time_apply_bnb_ncc_filter;
+#if SHOW_TEMPORAL_MATCHES
     std::cout << "[Temporal GPU] Candidates after BNB-NCC: " << h_match_count_after_bnb_ncc << std::endl;
+#endif
 
     //> BNB-SIFT (on BNB-NCC survivors)
     GPU_time_collection.time_apply_bnb_sift_filter = apply_bnb_sift_filter();
     GPU_time_collection.total_time += GPU_time_collection.time_apply_bnb_sift_filter;
+#if SHOW_TEMPORAL_MATCHES
     std::cout << "[Temporal GPU] Candidates after BNB-SIFT: " << h_match_count_after_bnb_sift << std::endl;
+#endif
+#else
+    std::cout << "[Temporal GPU] SIFT and BNB-SIFT disabled; BNB-NCC runs on NCC survivors" << std::endl;
+    h_match_count_after_sift = h_match_count_after_ncc;
+    GPU_time_collection.time_apply_bnb_ncc_filter = apply_bnb_ncc_filter();
+    GPU_time_collection.total_time += GPU_time_collection.time_apply_bnb_ncc_filter;
+    h_match_count_after_bnb_sift = h_match_count_after_bnb_ncc;
+#if SHOW_TEMPORAL_MATCHES
+    std::cout << "[Temporal GPU] Candidates after BNB-NCC: " << h_match_count_after_bnb_ncc << std::endl;
+#endif
+#endif
 
     //> 2D photometric refinement + GPU clustering (final stage)
     GPU_time_collection.time_apply_photometric_refine = apply_photometric_refine_and_cluster();
     GPU_time_collection.total_time += GPU_time_collection.time_apply_photometric_refine;
+#if SHOW_TEMPORAL_MATCHES
     std::cout << "[Temporal GPU] Candidates after photometric refinement: " << h_match_count_after_refine  << std::endl;
     std::cout << "[Temporal GPU] Final matches after clustering:          " << h_match_count_after_cluster << std::endl;
+#endif
 
 #if SHOW_TIMING_BREAKDOWN
     std::cout.precision(3);
@@ -139,7 +165,7 @@ Temporal_Matches_GPU_Timing_Statistics Temporal_Matches_GPU_Pipeline::get_tempor
     std::cout << "  TOTAL:                           " << GPU_time_collection.total_time                           << " ms" << std::endl;
 #endif
 
-    LOG_INFO("Temporal GPU total time: " + std::to_string(GPU_time_collection.total_time) + " (ms)");
+    // LOG_INFO("Temporal GPU total time: " + std::to_string(GPU_time_collection.total_time) + " (ms)");
     std::cout << "Final quad matches: " << h_match_count_after_cluster << std::endl;
 
     return GPU_time_collection;
@@ -197,6 +223,7 @@ float Temporal_Matches_GPU_Pipeline::generate_temporal_candidates()
         d_temporal_candidate_count,
         h_temporal_candidate_count,
         max_temporal_candidates,
+        search_radius_pixels_,
         start, stop);
 }
 
@@ -243,7 +270,8 @@ float Temporal_Matches_GPU_Pipeline::apply_ncc_filter()
 // ---------------------------------------------------------------------------
 void Temporal_Matches_GPU_Pipeline::ensure_mate_left_sift_descriptors()
 {
-    if (!owns_kf_left_sift_descriptors_
+    //> Only rebuild when Pipeline did not already hand us mate-ordered descriptors.
+    if (d_kf_left_sift_descriptors == nullptr
         && d_kf_stereo_matches != nullptr
         && num_kf_mates_ > 0
         && kf_left_image_tex_ != 0) {
@@ -259,14 +287,12 @@ void Temporal_Matches_GPU_Pipeline::ensure_mate_left_sift_descriptors()
         if (rebuilt_kf_sift != nullptr) {
             d_kf_left_sift_descriptors = rebuilt_kf_sift;
             owns_kf_left_sift_descriptors_ = true;
-        }
-        if (owns_kf_left_sift_descriptors_) {
             std::cout << "[Temporal GPU] Built KF mate-ordered left SIFT from keyframe texture ("
                       << num_kf_mates_ << " mates)" << std::endl;
         }
     }
 
-    if (!owns_cf_left_sift_descriptors_
+    if (d_cf_left_sift_descriptors == nullptr
         && d_cf_stereo_matches != nullptr
         && num_cf_mates_ > 0
         && cf_left_image_tex_ != 0) {
@@ -282,8 +308,6 @@ void Temporal_Matches_GPU_Pipeline::ensure_mate_left_sift_descriptors()
         if (rebuilt_cf_sift != nullptr) {
             d_cf_left_sift_descriptors = rebuilt_cf_sift;
             owns_cf_left_sift_descriptors_ = true;
-        }
-        if (owns_cf_left_sift_descriptors_) {
             std::cout << "[Temporal GPU] Built CF mate-ordered left SIFT from current-frame texture ("
                       << num_cf_mates_ << " mates)" << std::endl;
         }
@@ -348,6 +372,7 @@ float Temporal_Matches_GPU_Pipeline::apply_sift_filter()
 // ---------------------------------------------------------------------------
 float Temporal_Matches_GPU_Pipeline::apply_bnb_ncc_filter()
 {
+#if ENABLE_TEMPORAL_SIFT
     if (h_match_count_after_sift <= 0 || d_matches_after_sift == nullptr || d_ncc_left_scores_after_sift == nullptr || d_sift_left_scores == nullptr) {
         LOG_WARNING("Temporal GPU BNB-NCC: no SIFT survivors or scores, skipping");
         h_match_count_after_bnb_ncc = 0;
@@ -368,6 +393,28 @@ float Temporal_Matches_GPU_Pipeline::apply_bnb_ncc_filter()
         static_cast<float>(TEMPORAL_BNB_NCC_THRESHOLD),
         true,
         start, stop);
+#else
+    if (h_match_count_after_ncc <= 0 || d_matches_after_ncc == nullptr || d_ncc_left_scores == nullptr) {
+        LOG_WARNING("Temporal GPU BNB-NCC: no NCC survivors or scores, skipping");
+        h_match_count_after_bnb_ncc = 0;
+        return 0.0f;
+    }
+
+    return apply_temporal_quad_bnb_filter_pipeline(
+        device_id,
+        h_match_count_after_bnb_ncc,
+        d_matches_after_ncc,
+        d_ncc_left_scores,
+        nullptr,
+        d_matches_after_bnb_ncc,
+        d_sift_left_scores_after_bnb_ncc,
+        d_count_after_bnb_ncc,
+        h_match_count_after_ncc,
+        static_cast<int>(num_kf_mates_),
+        static_cast<float>(TEMPORAL_BNB_NCC_THRESHOLD),
+        true,
+        start, stop);
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -407,10 +454,17 @@ float Temporal_Matches_GPU_Pipeline::apply_bnb_sift_filter()
 // ---------------------------------------------------------------------------
 float Temporal_Matches_GPU_Pipeline::apply_photometric_refine_and_cluster()
 {
-    if (h_match_count_after_bnb_sift <= 0 || d_matches_after_bnb_sift == nullptr ||
+#if ENABLE_TEMPORAL_SIFT
+    const Match_by_Edge_Index* refine_matches = d_matches_after_bnb_sift;
+    const int refine_count = h_match_count_after_bnb_sift;
+#else
+    const Match_by_Edge_Index* refine_matches = d_matches_after_bnb_ncc;
+    const int refine_count = h_match_count_after_bnb_ncc;
+#endif
+    if (refine_count <= 0 || refine_matches == nullptr ||
         d_kf_left_patches == nullptr      || d_kf_right_patches == nullptr ||
         d_kf_stereo_matches == nullptr    || d_cf_stereo_matches == nullptr) {
-        LOG_WARNING("Temporal GPU refine+cluster: no BNB-SIFT survivors or missing inputs, skipping");
+        LOG_WARNING("Temporal GPU refine+cluster: no candidates or missing inputs, skipping");
         h_match_count_after_refine  = 0;
         h_match_count_after_cluster = 0;
         return 0.0f;
@@ -418,7 +472,7 @@ float Temporal_Matches_GPU_Pipeline::apply_photometric_refine_and_cluster()
 
     return temporal_photometric_refine_and_cluster_pipeline(
         device_id,
-        d_matches_after_bnb_sift, h_match_count_after_bnb_sift,
+        refine_matches, refine_count,
         d_kf_left_patches, d_kf_right_patches,
         d_kf_stereo_matches, d_cf_stereo_matches,
         cf_left_image_tex_, cf_right_image_tex_,
@@ -464,9 +518,7 @@ void sort_final_quads_by_kf_mate_count(std::vector<Temporal_Refined_Quad_Match_G
         });
 }
 
-Temporal_Refined_Quad_Match to_host_quad_match(
-    const Temporal_Refined_Quad_Match_GPU& gpu_quad,
-    const std::vector<Merged_Refined_Stereo_Match_GPU>& kf_stereo_mates_host)
+Temporal_Refined_Quad_Match to_host_quad_match(const Temporal_Refined_Quad_Match_GPU& gpu_quad, const std::vector<Merged_Refined_Stereo_Match_GPU>& kf_stereo_mates_host)
 {
     Temporal_Refined_Quad_Match host_quad{};
     host_quad.kf_mate_idx = gpu_quad.kf_mate_idx;
@@ -487,8 +539,7 @@ Temporal_Refined_Quad_Match to_host_quad_match(
 
 }  // namespace
 
-void Temporal_Matches_GPU_Pipeline::retrieve_final_quad_matches(
-    std::vector<Temporal_Refined_Quad_Match>& out_matches) const
+void Temporal_Matches_GPU_Pipeline::retrieve_final_quad_matches(std::vector<Temporal_Refined_Quad_Match>& out_matches) const
 {
     out_matches.clear();
     if (d_clustered_matches == nullptr || h_match_count_after_cluster <= 0) {
@@ -518,8 +569,7 @@ void Temporal_Matches_GPU_Pipeline::retrieve_final_quad_matches(
     }
 }
 
-void Temporal_Matches_GPU_Pipeline::retrieve_final_matches(
-    std::vector<Match_by_Edge_Index>& out_matches) const
+void Temporal_Matches_GPU_Pipeline::retrieve_final_matches(std::vector<Match_by_Edge_Index>& out_matches) const
 {
     out_matches.clear();
 

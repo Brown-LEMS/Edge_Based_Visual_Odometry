@@ -297,9 +297,6 @@ bool ETH3DSLAMIterator::loadGroundTruth()
         }
     }
 
-    // // Sort by timestamp for efficient lookup
-    // std::sort(gt_poses.begin(), gt_poses.end());
-
     std::cout << "Loaded " << gt_poses.size() << " ground truth poses" << std::endl;
     return !gt_poses.empty();
 }

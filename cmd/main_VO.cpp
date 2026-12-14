@@ -13,16 +13,15 @@
 #include <glog/logging.h>
 #endif
 
-//> usage: (Under the bin file) ./main_VO --config_file ../config/eth3d_delivery_area.yaml
+//> usage: (Under the bin file) ./main_VO --config_file ../config/eth3d_slam.yaml
 
 //> Define default values for the input argument
 #if USE_GLOGS
-DEFINE_string(config_file, "../config/tum.yaml", "config file path");
+DEFINE_string(config_file, "../config/eth3d_slam.yaml", "config file path");
 #endif
 
 int main(int argc, char **argv)
 {
-
 	//> Get input arguments
 #if USE_GLOGS
 	google::ParseCommandLineFlags(&argc, &argv, true);
@@ -137,14 +136,14 @@ int main(int argc, char **argv)
 #endif
 
 	//> Loop over all stereo image pairs
-	// for (int frame_idx = 0; frame_idx < dataset_->get_Total_Num_of_Stereo_Frames(); frame_idx++) {
-	for (int frame_idx = 0; frame_idx < 20; frame_idx++) {
+	for (int frame_idx = 0; frame_idx < dataset_->get_Total_Num_of_Stereo_Frames(); frame_idx++) {
 
 		if (!dataset_->stereo_iterator->getNext(quad_vo_sys->current_frame, true)) {
             std::cout << "No more stereo image pairs to process" << std::endl;
             break;
         }
 		
+		//> Process the QuadEdge-VO pipeline
 		quad_vo_sys->Add_Stereo_Frame();
 
 		//> This is only for the debugging purpose
