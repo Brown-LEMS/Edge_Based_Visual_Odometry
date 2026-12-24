@@ -4,4 +4,6 @@ build/
 .vscode/
 *.log
 outputs
+outputs_original
 output_files
+outputs_euroc
