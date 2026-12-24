@@ -121,7 +121,8 @@ struct FileInfo
     std::string sequence_name;
     std::string GT_file_name;
 
-    bool has_gt = false; //> whether the dataset has ground truth or not
+    bool has_gt_disparity = false; //> whether the dataset has ground truth or not
+    bool has_gt_poses = false; //> whether the dataset has ground truth poses or not
 
     std::vector<double> GT_time_stamps;
     std::vector<double> Img_time_stamps;
@@ -199,7 +200,9 @@ struct Stereo_Edge_Pairs
     std::unordered_map<int, size_t> toed_left_id_to_Stereo_Edge_Pairs_left_id_map;
     std::unordered_map<Edge, int> final_candidate_set; //> find the corresponeding left edge when given right edge, would be populated after Best filter
 
-    bool has_GT = false; //> whether the stereo frame has GT or not, would be set at the start of processing each stereo frame
+    bool has_GT_disparity = false; //> whether the stereo frame has GT disparity or not, would be set at the start of processing each stereo frame
+    bool has_GT_poses = false; //> whether the dataset has GT poses or not
+
     //> Matching edge clusters for each left edge
     std::vector<Stereo_Matching_Edge_Clusters> matching_edge_clusters;
 
@@ -374,7 +377,8 @@ public:
     std::vector<Edge> right_edges;
 
     // getters
-    bool has_gt() { return file_info.has_gt; };
+    bool has_gt_disparity() { return file_info.has_gt_disparity; };
+    bool has_gt_poses() { return file_info.has_gt_poses; }
 
     Eigen::Matrix3d get_fund_mat_21() { return camera_info.left.F; };
     Eigen::Matrix3d get_fund_mat_12() { return camera_info.right.F; };
@@ -383,7 +387,7 @@ public:
     std::string get_output_path() { return file_info.output_path; }
     int get_omp_threads() const { return omp_threads; }
 
-    unsigned get_num_imgs() { return Total_Num_Of_Imgs; };
+    unsigned get_Total_Num_of_Stereo_Frames() { return Total_Num_of_Stereo_Frames; };
     int get_left_height() { return left_img_height; };
     int get_left_width() { return left_img_width; };
     int get_right_height() { return right_img_height; };
@@ -427,7 +431,7 @@ public:
     bool readDispETH3D(const std::string &disp_file_path, cv::Mat &disparity, cv::Mat &valid_mask);
 
     // setters
-    void increment_num_imgs() { Total_Num_Of_Imgs++; };
+    void increment_num_imgs() { Total_Num_of_Stereo_Frames++; };
     void set_left_height(int height) { left_img_height = height; };
     void set_left_width(int width) { left_img_width = width; };
     void set_right_height(int height) { right_img_height = height; };
@@ -441,12 +445,9 @@ private:
     // camera info
     CameraInfo camera_info;
     // Images info
-    unsigned Total_Num_Of_Imgs;
+    unsigned Total_Num_of_Stereo_Frames;
     int left_img_height, left_img_width;
     int right_img_height, right_img_width;
-
-    // functions
-    void PrintDatasetInfo();
 
     //> ETH3D dataset
     std::vector<cv::Mat> LoadETH3DOcclusionMasks(const std::string &stereo_pairs_path, bool left = true);

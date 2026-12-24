@@ -1,5 +1,5 @@
 #!/bin/bash
-clear
+#clear
 
 module_loaded() {
     module list 2>&1 | grep -q "$1"

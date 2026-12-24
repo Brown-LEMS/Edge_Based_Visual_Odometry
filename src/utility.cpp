@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <algorithm>
 #include <iostream>
 #include <fstream>
 #include <opencv2/opencv.hpp>
@@ -40,6 +41,35 @@ Eigen::Matrix3d Utility::get_Skew_Symmetric_Matrix(Eigen::Vector3d t)
     t_x(2,0) = -t(1);
     t_x(2,1) = t(0);
     return t_x;
+}
+
+Eigen::Matrix3d Utility::exp_so3(const Eigen::Vector3d &omega)
+{
+    const double theta = omega.norm();
+    if (theta < 1e-12) {
+        Eigen::Matrix3d dR = Eigen::Matrix3d::Identity();
+        dR(0, 1) = -omega.z();
+        dR(0, 2) = omega.y();
+        dR(1, 0) = omega.z();
+        dR(1, 2) = -omega.x();
+        dR(2, 0) = -omega.y();
+        dR(2, 1) = omega.x();
+        return dR;
+    }
+    const Eigen::Vector3d axis = omega / theta;
+    Eigen::Matrix3d K;
+    K << 0.0, -axis.z(), axis.y(),
+         axis.z(), 0.0, -axis.x(),
+         -axis.y(), axis.x(), 0.0;
+    return Eigen::Matrix3d::Identity() + std::sin(theta) * K + (1.0 - std::cos(theta)) * (K * K);
+}
+
+void Utility::left_update_pose(Camera_Pose &pose, const Eigen::Vector3d &omega, const Eigen::Vector3d &delta_t)
+{
+    const Eigen::Matrix3d dR = exp_so3(omega);
+    pose.t = dR * pose.t + delta_t;
+    pose.q = (Eigen::Quaterniond(dR) * pose.q).normalized();
+    pose.R = pose.q.toRotationMatrix();
 }
 
 //> Normal distance from an edge to the corresponding epipolar line
@@ -123,6 +153,28 @@ Camera_Pose Utility::get_Relative_Pose( const Camera_Pose &source_pose, const Ca
   Eigen::Matrix3d rel_R = target_pose.R * (source_pose.R).transpose();
   Eigen::Vector3d rel_T = -rel_R * source_pose.t + target_pose.t;
   return Camera_Pose(rel_R, rel_T);
+}
+
+Camera_Pose Utility::compose_World_Pose( const Camera_Pose &source_world_pose, const Camera_Pose &relative_pose )
+{
+  const Eigen::Matrix3d R = relative_pose.R * source_world_pose.R;
+  const Eigen::Vector3d t = relative_pose.R * source_world_pose.t + relative_pose.t;
+  return Camera_Pose(R, t);
+}
+
+double Utility::evaluate_Relative_Rotation_Accuracy(const Camera_Pose &estimated_pose, const Camera_Pose &ground_truth_pose)
+{
+  Eigen::Matrix3d rel_R = estimated_pose.R * (ground_truth_pose.R).transpose();
+  double cos_theta = (rel_R.trace() - 1.0) / 2.0;
+  cos_theta = std::max(-1.0, std::min(1.0, cos_theta));
+  double theta = std::acos(cos_theta);
+  return rad_to_deg(theta);
+}
+
+double Utility::evaluate_Relative_Translation_Accuracy(const Camera_Pose &estimated_pose, const Camera_Pose &ground_truth_pose)
+{
+  Eigen::Vector3d rel_T = estimated_pose.t - ground_truth_pose.t;
+  return rel_T.norm();
 }
 
 std::pair<cv::Point2d, cv::Point2d> Utility::get_Orthogonal_Shifted_Points(const Edge edgel, double shift_magnitude)
